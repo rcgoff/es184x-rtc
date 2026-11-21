@@ -77,12 +77,12 @@
  010D  E8 0000 E                       call argv        ;returns addr in ES:BX and length in AX 
                                                         ;check for argument correctness 
  0110  8B C8                           mov  cx,ax       ;length to cx for future string compare 
- 0112  BF 02A2 R                       mov  di,offset todos                ;for string compare 
+ 0112  BF 02B0 R                       mov  di,offset todos                ;for string compare 
  0115  BA 01D1 R                       mov  dx,offset read_from_rtc        ;for future call 
  0118  3C 06                           db   3ch,todoslen     ;cmp  al,todoslen 
  011A  74 0A                           je   arg_common 
                                                         ;if not todos,check fromdos 
- 011C  BF 02B3 R                       mov  di,offset fromdos              ;for string compare 
+ 011C  BF 02C1 R                       mov  di,offset fromdos              ;for string compare 
  011F  BA 016F R                       mov  dx,offset write_to_rtc         ;for future call 
  0122  3C 08                           db   3ch,fromdoslen   ;cmp  al,fromdoslen 
  0124  75 3D                           jne  synterr     ;error if argument length not match 
@@ -129,10 +129,10 @@
                                  
                                 ;error messages catalog 
  0167                           msglist label word 
- 0167  02BE R                          dw  oksetmsg 
- 0169  02EB R                          dw  i2cermsg 
- 016B  02C8 R                          dw  norunmsg 
- 016D  0285 R                          dw  synterrmsg 
+ 0167  02CC R                          dw  oksetmsg 
+ 0169  02F9 R                          dw  i2cermsg 
+ 016B  02D6 R                          dw  norunmsg 
+ 016D  0293 R                          dw  synterrmsg 
                                 select endp 
                                  
  016F                           write_to_rtc proc near 
@@ -143,15 +143,15 @@
  0175  CD 21                           int 21h 
  0177  8A C6                           mov al,dh        ;seconds 
                                        TO_BUFF 
- 0179  E8 0270 R              1        call bin_to_bcd
+ 0179  E8 027E R              1        call bin_to_bcd
  017C  AA                     1        stosb
  017D  8A C1                           mov al,cl        ;minutes 
                                        TO_BUFF 
- 017F  E8 0270 R              1        call bin_to_bcd
+ 017F  E8 027E R              1        call bin_to_bcd
  0182  AA                     1        stosb
  0183  8A C5                           mov al,ch        ;hours 
                                        TO_BUFF 
- 0185  E8 0270 R              1        call bin_to_bcd
+ 0185  E8 027E R              1        call bin_to_bcd
  0188  AA                     1        stosb
  0189  B4 2A                           mov ah,2ah       ;get date 
  018B  CD 21                           int 21h 
@@ -162,11 +162,11 @@
  0193  AA                              stosb            ;weekday, no bin2bcd necessary 
  0194  8A C2                           mov al,dl        ;month day 
                                        TO_BUFF 
- 0196  E8 0270 R              1        call bin_to_bcd
+ 0196  E8 027E R              1        call bin_to_bcd
  0199  AA                     1        stosb
  019A  8A C6                           mov al,dh        ;month 
                                        TO_BUFF 
- 019C  E8 0270 R              1        call bin_to_bcd
+ 019C  E8 027E R              1        call bin_to_bcd
  019F  AA                     1        stosb
  01A0  8B C1                           mov ax,cx        ;year 
  01A2  2D 07D0                         sub ax,2000 
@@ -174,7 +174,7 @@
  01A7  04 64                           add al,100 
  01A9                           xxi_century: 
                                        TO_BUFF 
- 01A9  E8 0270 R              1        call bin_to_bcd
+ 01A9  E8 027E R              1        call bin_to_bcd
  01AC  AA                     1        stosb
                                  
  01AD  BE 00E0                         mov si,offset buf1 
@@ -184,7 +184,7 @@
  01B7  F8                              clc 
  01B8  E8 0000 E                       call write_i2c_device 
  01BB  72 0F                           jc werr          ;exit with errorlevel 1 if error 
- 01BD  E8 0257 R                       call check_running 
+ 01BD  E8 0265 R                       call check_running 
  01C0  72 0A                           jc werr 
  01C2  74 04                           jz norun         ;all digits are unchanged -> clock isn't running 
                                                         ;otherwise OK, print msg and normal exit 
@@ -200,73 +200,85 @@
  01D1                           read_from_rtc proc near 
  01D1  FC                              cld              ;autoincrement 
  01D2  BF 00E0                         mov di,offset buf1 
- 01D5  E8 0233 R                       call read_ds1307 
- 01D8  72 50                           jc rerr 
- 01DA  E8 0257 R                       call check_running 
- 01DD  72 4B                           jc rerr 
- 01DF  74 4E                           jz rnorun 
+ 01D5  E8 0241 R                       call read_ds1307 
+ 01D8  72 58                           jc rerr 
+ 01DA  E8 0265 R                       call check_running 
+ 01DD  72 53                           jc rerr 
+ 01DF  74 56                           jz rnorun 
+ 01E1  B4 2A                           mov ah, 2ah      ;read and backup the date 
+ 01E3  CD 21                           int 21h 
+ 01E5  51                              push cx 
+ 01E6  52                              push dx 
                                 ;now let's get data in backward direction 
- 01E1  BE 00F6                         mov si,offset buf2+6 
+ 01E7  BE 00F6                         mov si,offset buf2+6 
                                        FROM_BUFF        ;get year 
- 01E4  AC                     1        lodsb
- 01E5  E8 0275 R              1        call bcd_to_bin
- 01E8  98                              cbw 
- 01E9  3C 50                           cmp al,80 
- 01EB  77 03                           ja xx_century 
- 01ED  05 0064                         add ax,100 
- 01F0                           xx_century: 
- 01F0  05 076C                         add ax,1900 
- 01F3  8B C8                           mov cx,ax        ;store year 
- 01F5  AC                              lodsb            ;read month to AL 
- 01F6  24 7F                           and al,7fh       ;clear DS3231 century byte 
- 01F8  E8 0275 R                       call bcd_to_bin 
- 01FB  8A F0                           mov dh,al        ;store month 
- 01FD  AD                              lodsw            ;read day, skip weekday 
- 01FE  E8 0275 R                       call bcd_to_bin 
- 0201  8A D0                           mov dl,al        ;store day 
- 0203  B4 2B                           mov ah,2bh 
- 0205  CD 21                           int 21h          ;set date 
- 0207  0A C0                           or al,al         ;0=valid date 
- 0209  75 1F                           jnz rerr 
-                                       FROM_BUFF 
- 020B  AC                     1        lodsb
- 020C  E8 0275 R              1        call bcd_to_bin
- 020F  8A E8                           mov ch,al        ;store hours 
+ 01EA  AC                     1        lodsb
+ 01EB  E8 0283 R              1        call bcd_to_bin
+ 01EE  98                              cbw 
+ 01EF  3C 50                           cmp al,80 
+ 01F1  77 03                           ja xx_century 
+ 01F3  05 0064                         add ax,100 
+ 01F6                           xx_century: 
+ 01F6  05 076C                         add ax,1900 
+ 01F9  8B C8                           mov cx,ax        ;store year 
+ 01FB  AC                              lodsb            ;read month to AL 
+ 01FC  24 7F                           and al,7fh       ;clear DS3231 century byte 
+ 01FE  E8 0283 R                       call bcd_to_bin 
+ 0201  8A F0                           mov dh,al        ;store month 
+ 0203  AD                              lodsw            ;read day, skip weekday 
+ 0204  E8 0283 R                       call bcd_to_bin 
+ 0207  8A D0                           mov dl,al        ;store day 
+ 0209  B4 2B                           mov ah,2bh 
+ 020B  CD 21                           int 21h          ;set date 
+ 020D  0A C0                           or al,al         ;0=valid date 
+ 020F  75 19                           jnz rdaterr 
                                        FROM_BUFF 
  0211  AC                     1        lodsb
- 0212  E8 0275 R              1        call bcd_to_bin
- 0215  8A C8                           mov cl,al        ;store minutes 
-                                       FROM_BUFF        ;get seconds in AL, AH=00 if OK 
+ 0212  E8 0283 R              1        call bcd_to_bin
+ 0215  8A E8                           mov ch,al        ;store hours 
+                                       FROM_BUFF 
  0217  AC                     1        lodsb
- 0218  E8 0275 R              1        call bcd_to_bin
- 021B  86 C4                           xchg al,ah       ;seconds in AH, 00 in AL 
- 021D  92                              xchg dx,ax       ;store seconds in DH and hundreds of sec to 00 in DL 
- 021E  B4 2D                           mov ah,2dh 
- 0220  CD 21                           int 21h          ;set time 
- 0222  0A C0                           or al,al         ;0=valid time 
- 0224  75 04                           jnz rerr         ;if not, mark an error 
- 0226  B4 01                           mov ah,1         ;otherwise mark "Qiet OK exit" 
- 0228  EB 08                           jmp short rexit 
- 022A  B8 0001                  rerr:  mov ax,0001h     ;otherwise exit with errorlevel 1 (rerr) 
- 022D  EB 03                           jmp short rexit 
- 022F                           rnorun: 
- 022F  B8 0002                         mov ax,0002h 
- 0232  C3                       rexit: ret 
+ 0218  E8 0283 R              1        call bcd_to_bin
+ 021B  8A C8                           mov cl,al        ;store minutes 
+                                       FROM_BUFF        ;get seconds in AL, AH=00 if OK 
+ 021D  AC                     1        lodsb
+ 021E  E8 0283 R              1        call bcd_to_bin
+ 0221  86 C4                           xchg al,ah       ;seconds in AH, 00 in AL 
+ 0223  92                              xchg dx,ax       ;store seconds in DH and hundreds of sec to 00 in DL 
+ 0224  B4 2D                           mov ah,2dh 
+ 0226  CD 21                           int 21h          ;set time 
+ 0228  0A C0                           or al,al         ;0=valid time 
+ 022A                           rdaterr: 
+ 022A  5A                              pop dx 
+ 022B  59                              pop cx           ;recall backed-up date 
+ 022C  75 0D                           jnz rseterr      ;if time not valid, restore date & mark an error 
+ 022E  B4 01                           mov ah,1         ;otherwise mark "Quiet OK exit" 
+ 0230  EB 08                           jmp short rexit 
+ 0232  B8 0001                  rerr:  mov ax,0001h     ;otherwise exit with errorlevel 1 (rerr) 
+ 0235  EB 03                           jmp short rexit 
+ 0237                           rnorun: 
+ 0237  B8 0002                         mov ax,0002h 
+ 023A  C3                       rexit: ret 
+                                 
+ 023B                           rseterr: 
+ 023B  B4 2B                           mov ah,2bh 
+ 023D  CD 21                           int 21h          ;restore old date if the time was wrong 
+ 023F  EB F1                           jmp short rerr 
                                 read_from_rtc endp 
                                  
- 0233                           read_ds1307 proc near 
+ 0241                           read_ds1307 proc near 
                                 ;read 7 bytes from addr 0 (date & time) 
                                 ;to address given in di 
                                 ;if error, carry is set 
- 0233  33 DB                           xor bx,bx 
- 0235  B9 0007                         mov cx,7         ;read 7 bytes (00..06) 
- 0238  B8 D000                         mov ax,11010000b SHL 8   ;ah=ds1307 addr-w,al=0 (not skip addr wrt) 
- 023B  F8                              clc 
- 023C  E8 0000 E                       call read_i2c_device 
- 023F  C3                              ret 
+ 0241  33 DB                           xor bx,bx 
+ 0243  B9 0007                         mov cx,7         ;read 7 bytes (00..06) 
+ 0246  B8 D000                         mov ax,11010000b SHL 8   ;ah=ds1307 addr-w,al=0 (not skip addr wrt) 
+ 0249  F8                              clc 
+ 024A  E8 0000 E                       call read_i2c_device 
+ 024D  C3                              ret 
                                 read_ds1307 endp 
                                  
- 0240                           delay_2sec proc near 
+ 024E                           delay_2sec proc near 
                                 ;wait for 2 sec to ensure that RTC is running 
                                 ;2 sec instead of 1 to prevent asyncronity... 
                                 ;...of PC and RTC seconds' change issues. 
@@ -275,101 +287,101 @@
                                 ;59->0->1     1-59=-58 
                                 ;58->59->0    0-58=-58 
                                 ;so, if we get negative number (check by JC),we should add 60 
- 0240  B4 2C                           mov ah,2ch 
- 0242  CD 21                           int 21h          ;get time,seconds in dh 
- 0244  8A DE                           mov bl,dh 
- 0246  CD 21                    dloop: int 21h 
- 0248  2A F3                           sub dh,bl 
- 024A  72 06                           jc add60 
- 024C  80 FE 02                 dcmp:  cmp dh,2 
- 024F  72 F5                           jb  dloop 
- 0251  C3                              ret 
+ 024E  B4 2C                           mov ah,2ch 
+ 0250  CD 21                           int 21h          ;get time,seconds in dh 
+ 0252  8A DE                           mov bl,dh 
+ 0254  CD 21                    dloop: int 21h 
+ 0256  2A F3                           sub dh,bl 
+ 0258  72 06                           jc add60 
+ 025A  80 FE 02                 dcmp:  cmp dh,2 
+ 025D  72 F5                           jb  dloop 
+ 025F  C3                              ret 
                                  
- 0252  80 C6 3C                 add60: add dh,60d 
- 0255  EB F5                           jmp short dcmp 
+ 0260  80 C6 3C                 add60: add dh,60d 
+ 0263  EB F5                           jmp short dcmp 
                                 delay_2sec endp 
                                  
- 0257                           check_running proc near 
+ 0265                           check_running proc near 
                                 ;returns ZF if comparison results are the same (RTC isn't runnning) 
                                 ;returns CF if RTC read error 
                                 ;CX on returns shows the byte where comparison fails or 0 if all the same 
- 0257  E8 0240 R                       call delay_2sec 
- 025A  BF 00F0                         mov di,offset buf2 
- 025D  E8 0233 R                       call read_ds1307 
- 0260  72 0D                           jc check_running_error 
+ 0265  E8 024E R                       call delay_2sec 
+ 0268  BF 00F0                         mov di,offset buf2 
+ 026B  E8 0241 R                       call read_ds1307 
+ 026E  72 0D                           jc check_running_error 
                                                         ;check if RTC is running, by comparison 
- 0262  FD                              std              ;autodecrement 
- 0263  B9 0007                         mov cx,7         ;setup registers for string compare 
- 0266  BF 00F6                         mov di,offset buf2+6 
- 0269  BE 00E6                         mov si,offset buf1+6 
- 026C  F3/ A6                          repe cmpsb       ;compare from year downto seconds 
- 026E  F8                              clc 
- 026F                           check_running_error: 
- 026F  C3                              ret 
+ 0270  FD                              std              ;autodecrement 
+ 0271  B9 0007                         mov cx,7         ;setup registers for string compare 
+ 0274  BF 00F6                         mov di,offset buf2+6 
+ 0277  BE 00E6                         mov si,offset buf1+6 
+ 027A  F3/ A6                          repe cmpsb       ;compare from year downto seconds 
+ 027C  F8                              clc 
+ 027D                           check_running_error: 
+ 027D  C3                              ret 
                                 check_running endp 
                                  
- 0270                           bin_to_bcd      proc    near 
+ 027E                           bin_to_bcd      proc    near 
                                 ;Convert a binary input in AL (less than 63h or 99 decimal) 
                                 ;into a bcd value in AL.  AH destroyed. 
                                 ; 
- 0270  D4 0A                            aam             ;ah=high digit bcd, al=low digit bcd 
- 0272  D5                               db   0d5h 
- 0273  10                               db   10h        ;it's AAD with 10h base,al=bcd digit, ah=0 
- 0274  C3                               ret 
+ 027E  D4 0A                            aam             ;ah=high digit bcd, al=low digit bcd 
+ 0280  D5                               db   0d5h 
+ 0281  10                               db   10h        ;it's AAD with 10h base,al=bcd digit, ah=0 
+ 0282  C3                               ret 
                                 bin_to_bcd      endp 
                                  
- 0275                           bcd_to_bin      proc    near 
+ 0283                           bcd_to_bin      proc    near 
                                 ; 
                                 ;   Bcd_to_bin converts two bcd nibbles in al (value <= 99.) to 
                                 ;   a binary representation in al 
                                 ;   ah is set to 00h if conversion ok 
                                 ;   if source is wrong, al=0ffh on exit 
- 0275  3C A0                            cmp  al,0a0h    ;test for higher BCD digit validity 
- 0277  73 09                            jae  bad_bcd 
- 0279  D4                               db   0d4h 
- 027A  10                               db   10h        ;AAM with 10h base,ah=higher digit,al=lower one 
- 027B  3C 0A                            cmp  al,10d     ;test for lower BCD digit validity 
- 027D  73 03                            jae  bad_bcd 
- 027F  D5 0A                            aad             ;bcd2bin in al, 00 in ah 
- 0281  C3                               ret 
- 0282                           bad_bcd: 
- 0282  B0 FF                            mov  al,0ffh 
- 0284  C3                               ret 
+ 0283  3C A0                            cmp  al,0a0h    ;test for higher BCD digit validity 
+ 0285  73 09                            jae  bad_bcd 
+ 0287  D4                               db   0d4h 
+ 0288  10                               db   10h        ;AAM with 10h base,ah=higher digit,al=lower one 
+ 0289  3C 0A                            cmp  al,10d     ;test for lower BCD digit validity 
+ 028B  73 03                            jae  bad_bcd 
+ 028D  D5 0A                            aad             ;bcd2bin in al, 00 in ah 
+ 028F  C3                               ret 
+ 0290                           bad_bcd: 
+ 0290  B0 FF                            mov  al,0ffh 
+ 0292  C3                               ret 
                                 bcd_to_bin      endp 
                                  
- 0285  38                       synterrmsg db synterrmsglen 
- 0286  53 79 6E 74 61 78 20              db 'Syntax error, usage: DS1307 ' 
+ 0293  38                       synterrmsg db synterrmsglen 
+ 0294  53 79 6E 74 61 78 20              db 'Syntax error, usage: DS1307 ' 
        65 72 72 6F 72 2C 20     
        75 73 61 67 65 3A 20     
        44 53 31 33 30 37 20     
                                 
- 02A2  2F 74 6F 64 6F 73        todos    db '/todos' 
+ 02B0  2F 74 6F 64 6F 73        todos    db '/todos' 
  = 0006                         todoslen = $-todos 
- 02A8  20 6F 72 20 44 53 31              db ' or DS1307 ' 
+ 02B6  20 6F 72 20 44 53 31              db ' or DS1307 ' 
        33 30 37 20              
- 02B3  2F 66 72 6F 6D 64 6F     fromdos  db '/fromdos' 
+ 02C1  2F 66 72 6F 6D 64 6F     fromdos  db '/fromdos' 
        73                       
  = 0008                         fromdoslen = $-fromdos 
- 02BB  0D 0A 0A                          db cr,lf,lf 
+ 02C9  0D 0A 0A                          db cr,lf,lf 
  = 0038                         synterrmsglen = $-synterrmsg-1 
- 02BE  09                       oksetmsg db oksetmsglen 
- 02BF  52 54 43 20 4F 4B 0D              db 'RTC OK',cr,lf,lf 
+ 02CC  09                       oksetmsg db oksetmsglen 
+ 02CD  52 54 43 20 4F 4B 0D              db 'RTC OK',cr,lf,lf 
        0A 0A                    
  = 0009                         oksetmsglen = $-oksetmsg-1 
- 02C8  22                       norunmsg db norunmsglen 
- 02C9  52 54 43 20 69 73 6E              db "RTC isn't running (bad quartz?)",cr,lf,lf 
+ 02D6  22                       norunmsg db norunmsglen 
+ 02D7  52 54 43 20 69 73 6E              db "RTC isn't running (bad quartz?)",cr,lf,lf 
        27 74 20 72 75 6E 6E     
        69 6E 67 20 28 62 61     
        64 20 71 75 61 72 74     
        7A 3F 29 0D 0A 0A        
  = 0022                         norunmsglen = $-norunmsg-1 
- 02EB  15                       i2cermsg db i2cermsglen 
- 02EC  52 54 43 3A 20 49 32              db "RTC: I2C bus error",cr,lf,lf 
+ 02F9  15                       i2cermsg db i2cermsglen 
+ 02FA  52 54 43 3A 20 49 32              db "RTC: I2C bus error",cr,lf,lf 
        43 20 62 75 73 20 65     
        72 72 6F 72 0D 0A 0A     
  = 0015                         i2cermsglen = $-i2cermsg-1 
                                  
- 0301                           _TEXT ends 
+ 030F                           _TEXT ends 
                                  
                                 end select 
 
@@ -384,13 +396,13 @@ Segments and Groups:
 
                 N a m e         	Size	Align	Combine Class
 
-_TEXT  . . . . . . . . . . . . .  	0301	WORD	PUBLIC	'CODE'
+_TEXT  . . . . . . . . . . . . .  	030F	WORD	PUBLIC	'CODE'
 
 Symbols:            
 
                 N a m e         	Type	Value	Attr         
 
-ADD60  . . . . . . . . . . . . .  	L NEAR	0252	_TEXT
+ADD60  . . . . . . . . . . . . .  	L NEAR	0260	_TEXT
 ARGC . . . . . . . . . . . . . .  	L NEAR	0000		External
 ARGCMP1  . . . . . . . . . . . .  	L NEAR	0129	_TEXT
 ARGCMP2  . . . . . . . . . . . .  	L NEAR	0134	_TEXT
@@ -398,28 +410,28 @@ ARGV . . . . . . . . . . . . . .  	L NEAR	0000		External
 ARG_COMMON . . . . . . . . . . .  	L NEAR	0126	_TEXT
 AXPRN  . . . . . . . . . . . . .  	L NEAR	013F	_TEXT
 
-BAD_BCD  . . . . . . . . . . . .  	L NEAR	0282	_TEXT
-BCD_TO_BIN . . . . . . . . . . .  	N PROC	0275	_TEXT	Length = 0010
-BIN_TO_BCD . . . . . . . . . . .  	N PROC	0270	_TEXT	Length = 0005
+BAD_BCD  . . . . . . . . . . . .  	L NEAR	0290	_TEXT
+BCD_TO_BIN . . . . . . . . . . .  	N PROC	0283	_TEXT	Length = 0010
+BIN_TO_BCD . . . . . . . . . . .  	N PROC	027E	_TEXT	Length = 0005
 BUF1 . . . . . . . . . . . . . .  	Number	00E0	
 BUF2 . . . . . . . . . . . . . .  	Number	00F0	
 
 CEXIT  . . . . . . . . . . . . .  	L NEAR	015F	_TEXT
-CHECK_RUNNING  . . . . . . . . .  	N PROC	0257	_TEXT	Length = 0019
-CHECK_RUNNING_ERROR  . . . . . .  	L NEAR	026F	_TEXT
+CHECK_RUNNING  . . . . . . . . .  	N PROC	0265	_TEXT	Length = 0019
+CHECK_RUNNING_ERROR  . . . . . .  	L NEAR	027D	_TEXT
 CMD  . . . . . . . . . . . . . .  	Number	0080	
 CR . . . . . . . . . . . . . . .  	Number	000D	
 
-DCMP . . . . . . . . . . . . . .  	L NEAR	024C	_TEXT
-DELAY_2SEC . . . . . . . . . . .  	N PROC	0240	_TEXT	Length = 0017
-DLOOP  . . . . . . . . . . . . .  	L NEAR	0246	_TEXT
+DCMP . . . . . . . . . . . . . .  	L NEAR	025A	_TEXT
+DELAY_2SEC . . . . . . . . . . .  	N PROC	024E	_TEXT	Length = 0017
+DLOOP  . . . . . . . . . . . . .  	L NEAR	0254	_TEXT
 
-FROMDOS  . . . . . . . . . . . .  	L BYTE 	02B3	_TEXT
+FROMDOS  . . . . . . . . . . . .  	L BYTE 	02C1	_TEXT
 FROMDOSLEN . . . . . . . . . . .  	Number	0008	
 
 GET_CMD  . . . . . . . . . . . .  	L NEAR	010A	_TEXT
 
-I2CERMSG . . . . . . . . . . . .  	L BYTE 	02EB	_TEXT
+I2CERMSG . . . . . . . . . . . .  	L BYTE 	02F9	_TEXT
 I2CERMSGLEN  . . . . . . . . . .  	Number	0015	
 
 LF . . . . . . . . . . . . . . .  	Number	000A	
@@ -427,30 +439,32 @@ LF . . . . . . . . . . . . . . .  	Number	000A
 MSGLIST  . . . . . . . . . . . .  	L WORD 	0167	_TEXT
 
 NORUN  . . . . . . . . . . . . .  	L NEAR	01C8	_TEXT
-NORUNMSG . . . . . . . . . . . .  	L BYTE 	02C8	_TEXT
+NORUNMSG . . . . . . . . . . . .  	L BYTE 	02D6	_TEXT
 NORUNMSGLEN  . . . . . . . . . .  	Number	0022	
 NO_SUNDAY  . . . . . . . . . . .  	L NEAR	0193	_TEXT
 
-OKSETMSG . . . . . . . . . . . .  	L BYTE 	02BE	_TEXT
+OKSETMSG . . . . . . . . . . . .  	L BYTE 	02CC	_TEXT
 OKSETMSGLEN  . . . . . . . . . .  	Number	0009	
 
 PRINTFNOERR  . . . . . . . . . .  	L NEAR	0159	_TEXT
 
-READ_DS1307  . . . . . . . . . .  	N PROC	0233	_TEXT	Length = 000D
-READ_FROM_RTC  . . . . . . . . .  	N PROC	01D1	_TEXT	Length = 0062
+RDATERR  . . . . . . . . . . . .  	L NEAR	022A	_TEXT
+READ_DS1307  . . . . . . . . . .  	N PROC	0241	_TEXT	Length = 000D
+READ_FROM_RTC  . . . . . . . . .  	N PROC	01D1	_TEXT	Length = 0070
 READ_I2C_DEVICE  . . . . . . . .  	L NEAR	0000		External
-RERR . . . . . . . . . . . . . .  	L NEAR	022A	_TEXT
-REXIT  . . . . . . . . . . . . .  	L NEAR	0232	_TEXT
-RNORUN . . . . . . . . . . . . .  	L NEAR	022F	_TEXT
+RERR . . . . . . . . . . . . . .  	L NEAR	0232	_TEXT
+REXIT  . . . . . . . . . . . . .  	L NEAR	023A	_TEXT
+RNORUN . . . . . . . . . . . . .  	L NEAR	0237	_TEXT
+RSETERR  . . . . . . . . . . . .  	L NEAR	023B	_TEXT
 
 SELECT . . . . . . . . . . . . .  	N PROC	0100	_TEXT	Length = 006F
 STDERR . . . . . . . . . . . . .  	Number	0002	
 STDOUT . . . . . . . . . . . . .  	Number	0001	
 SYNTERR  . . . . . . . . . . . .  	L NEAR	0163	_TEXT
-SYNTERRMSG . . . . . . . . . . .  	L BYTE 	0285	_TEXT
+SYNTERRMSG . . . . . . . . . . .  	L BYTE 	0293	_TEXT
 SYNTERRMSGLEN  . . . . . . . . .  	Number	0038	
 
-TODOS  . . . . . . . . . . . . .  	L BYTE 	02A2	_TEXT
+TODOS  . . . . . . . . . . . . .  	L BYTE 	02B0	_TEXT
 TODOSLEN . . . . . . . . . . . .  	Number	0006	
 
 WERR . . . . . . . . . . . . . .  	L NEAR	01CC	_TEXT
@@ -459,12 +473,12 @@ WRITE_I2C_DEVICE . . . . . . . .  	L NEAR	0000		External
 WRITE_TO_RTC . . . . . . . . . .  	N PROC	016F	_TEXT	Length = 0062
 
 XXI_CENTURY  . . . . . . . . . .  	L NEAR	01A9	_TEXT
-XX_CENTURY . . . . . . . . . . .  	L NEAR	01F0	_TEXT
+XX_CENTURY . . . . . . . . . . .  	L NEAR	01F6	_TEXT
 
 
-    341 Source  Lines
-    371 Total   Lines
-     79 Symbols
+    353 Source  Lines
+    383 Total   Lines
+     81 Symbols
 
       0 Warning Errors
       0 Severe  Errors

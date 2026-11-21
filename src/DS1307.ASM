@@ -193,6 +193,10 @@ read_from_rtc proc near
        call check_running
        jc rerr
        jz rnorun
+       mov ah, 2ah      ;read and backup the date
+       int 21h
+       push cx
+       push dx
 ;now let's get data in backward direction
        mov si,offset buf2+6
        FROM_BUFF        ;get year
@@ -213,7 +217,7 @@ xx_century:
        mov ah,2bh
        int 21h          ;set date
        or al,al         ;0=valid date
-       jnz rerr
+       jnz rdaterr
        FROM_BUFF
        mov ch,al        ;store hours
        FROM_BUFF
@@ -224,14 +228,22 @@ xx_century:
        mov ah,2dh
        int 21h          ;set time
        or al,al         ;0=valid time
-       jnz rerr         ;if not, mark an error
-       mov ah,1         ;otherwise mark "Qiet OK exit"
+rdaterr:
+       pop dx
+       pop cx           ;recall backed-up date
+       jnz rseterr      ;if time not valid, restore date & mark an error
+       mov ah,1         ;otherwise mark "Quiet OK exit"
        jmp short rexit
 rerr:  mov ax,0001h     ;otherwise exit with errorlevel 1 (rerr)
        jmp short rexit
 rnorun:
        mov ax,0002h
 rexit: ret
+
+rseterr:
+       mov ah,2bh
+       int 21h          ;restore old date if the time was wrong
+       jmp short rerr
 read_from_rtc endp
 
 read_ds1307 proc near
