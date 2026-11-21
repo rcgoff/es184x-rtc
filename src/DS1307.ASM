@@ -89,13 +89,13 @@ get_cmd:
 arg_common:             ;compare argument with proper strings
        cld              ;autoincrement
        mov  si,bx       ;es(=ds):si points to argument in command line
-argcmp1:                ;arg compare & convert to uppercase if necessary
+argcmp1:                ;arg compare & convert to lowercase if necessary
        lodsb            ;read 1 byte of cmd.line arg in al, inc si
-       cmp  al,'a'
+       cmp  al,'A'
        jb   argcmp2
-       cmp  al,'z'
+       cmp  al,'Z'
        ja   argcmp2
-       sub  al,'a'-'A'
+       add  al,'a'-'A'
 argcmp2:
        scasb            ;compare 1 char of arg with respect.pattern, inc di
        jnz  synterr
@@ -317,12 +317,14 @@ bad_bcd:
         ret
 bcd_to_bin      endp
 
-todos    db '/TODOS'
-todoslen = $-todos
-fromdos  db '/FROMDOS'
-fromdoslen = $-fromdos
 synterrmsg db synterrmsglen
-         db 'Syntax error, usage: DS1307 /todos or DS1307 /fromdos',cr,lf,lf
+         db 'Syntax error, usage: DS1307 '
+todos    db '/todos'
+todoslen = $-todos
+         db ' or DS1307 '
+fromdos  db '/fromdos'
+fromdoslen = $-fromdos
+         db cr,lf,lf
 synterrmsglen = $-synterrmsg-1
 oksetmsg db oksetmsglen
          db 'RTC OK',cr,lf,lf
