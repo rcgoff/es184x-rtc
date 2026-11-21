@@ -174,43 +174,41 @@
  0072  EE                     2        out dx,al
  0073                           i2cwr_setup: 
  0073  24 F3                           and al,not (sda_out_mask or scl_mask) 
- 0075  8A D8                           mov bl,al         ;save previous port with 0s at i2c pins 
- 0077  B9 0008                         mov cx,8          ;bits to output 
- 007A  F6 06 00EF R 04                 test inversion_mask,sda_out_mask     ;return 1 if inverted 
- 007F  74 02                           jz i2cwr_loop 
- 0081  F6 D4                           not ah 
- 0083                           i2cwr_loop: 
- 0083  D0 C4                           rol ah,1          ;next bit to CF 
- 0085  1A C0                           sbb al,al         ;al=0ffh if CF=next bit=1 
- 0087  24 04                           and al,sda_out_mask   ;select proper bit 
- 0089  0A C3                           or  al,bl         ;put proper DATA bit 
- 008B  EE                              out dx,al         ;keep SCL low, out DATA 
+ 0075  0A 06 00EF R                    or  al,inversion_mask 
+ 0079  8A D8                           mov bl,al         ;save prev. port with 0 at scl and inv. mask @sda 
+ 007B  B9 0008                         mov cx,8          ;bits to output 
+ 007E                           i2cwr_loop: 
+ 007E  D0 C4                           rol ah,1          ;next bit to CF 
+ 0080  1A C0                           sbb al,al         ;al=0ffh if CF=next bit=1 
+ 0082  24 04                           and al,sda_out_mask   ;select proper bit 
+ 0084  32 C3                           xor al,bl         ;put proper DATA bit and invert if necessary 
+ 0086  EE                              out dx,al         ;keep SCL low, out DATA 
                                        SCL_HI 
- 008C  0C 08                  1        or  al,scl_mask
- 008E  EE                     1        out dx,al
+ 0087  0C 08                  1        or  al,scl_mask
+ 0089  EE                     1        out dx,al
                                        SCL_LO 
- 008F  24 F7                  1        and al,not scl_mask
- 0091  EE                     1        out dx,al
- 0092  E2 EF                           loop i2cwr_loop 
- 0094  E8 0055 R                       call sda_hi 
+ 008A  24 F7                  1        and al,not scl_mask
+ 008C  EE                     1        out dx,al
+ 008D  E2 EF                           loop i2cwr_loop 
+ 008F  E8 0055 R                       call sda_hi 
                                        SCL_HI 
- 0097  0C 08                  1        or  al,scl_mask
- 0099  EE                     1        out dx,al
- 009A  E4 62                           in  al,port_c     ;read acknowlege bit 
- 009C  24 10                           and al,sda_in_mask 
- 009E  8A E0                           mov ah,al 
- 00A0  EC                              in  al,dx         ;restore port values 
+ 0092  0C 08                  1        or  al,scl_mask
+ 0094  EE                     1        out dx,al
+ 0095  E4 62                           in  al,port_c     ;read acknowlege bit 
+ 0097  24 10                           and al,sda_in_mask 
+ 0099  8A E0                           mov ah,al 
+ 009B  EC                              in  al,dx         ;restore port values 
                                        SCL_LO 
- 00A1  24 F7                  1        and al,not scl_mask
- 00A3  EE                     1        out dx,al
- 00A4  F6 DC                           neg ah            ;1-ah, set CY if ACK<>0 
- 00A6  5A                              pop dx 
- 00A7  59                              pop cx 
- 00A8  5B                              pop bx 
- 00A9  C3                              ret 
+ 009C  24 F7                  1        and al,not scl_mask
+ 009E  EE                     1        out dx,al
+ 009F  F6 DC                           neg ah            ;1-ah, set CY if ACK<>0 
+ 00A1  5A                              pop dx 
+ 00A2  59                              pop cx 
+ 00A3  5B                              pop bx 
+ 00A4  C3                              ret 
                                 i2cwr endp 
                                  
- 00AA                           i2crd proc near 
+ 00A5                           i2crd proc near 
                                 ;Read from I2C device to AH 
                                 ;On call: 
                                 ;   CY clear - Generate acknowlege bit 
@@ -219,44 +217,44 @@
                                 ;On return: 
                                 ;   AH - byte from I2C device 
                                 ;   CY clear 
- 00AA  51                              push cx 
- 00AB  52                              push dx 
- 00AC  9C                              pushf 
- 00AD  BA 0061                         mov dx,port_b 
- 00B0  EC                              in  al,dx 
+ 00A5  51                              push cx 
+ 00A6  52                              push dx 
+ 00A7  9C                              pushf 
+ 00A8  BA 0061                         mov dx,port_b 
+ 00AB  EC                              in  al,dx 
                                 ;       and ax,00ffh and not scl_mask 
- 00B1  B1 08                           mov cl,8          ;number of bits to read 
- 00B3  E8 0055 R                       call sda_hi 
- 00B6  8A E8                           mov ch,al         ;keep port_b with scl low, sda hi 
- 00B8                           i2crd_loop: 
+ 00AC  B1 08                           mov cl,8          ;number of bits to read 
+ 00AE  E8 0055 R                       call sda_hi 
+ 00B1  8A E8                           mov ch,al         ;keep port_b with scl low, sda hi 
+ 00B3                           i2crd_loop: 
                                        SCL_HI 
- 00B8  0C 08                  1        or  al,scl_mask
- 00BA  EE                     1        out dx,al
- 00BB  E4 62                           in  al,port_c     ;read next bit 
- 00BD  24 10                           and al,sda_in_mask 
- 00BF  F6 D8                           neg al            ;set CF=read bit 
- 00C1  D0 D4                           rcl ah,1          ;put next bit from CF to AH 
- 00C3  8A C5                           mov al,ch         ;restore port values: scl low, sda hi 
- 00C5  EE                              out dx,al 
- 00C6  FE C9                           dec cl 
- 00C8  75 EE                           jnz i2crd_loop 
- 00CA  9D                              popf 
- 00CB  72 03                           jc  rd_finshift   ;skip acknowlege byte if desired 
- 00CD  E8 0051 R                       call sda_lo       ;send acknowlege byte 
- 00D0                           rd_finshift: 
+ 00B3  0C 08                  1        or  al,scl_mask
+ 00B5  EE                     1        out dx,al
+ 00B6  E4 62                           in  al,port_c     ;read next bit 
+ 00B8  24 10                           and al,sda_in_mask 
+ 00BA  F6 D8                           neg al            ;set CF=read bit 
+ 00BC  D0 D4                           rcl ah,1          ;put next bit from CF to AH 
+ 00BE  8A C5                           mov al,ch         ;restore port values: scl low, sda hi 
+ 00C0  EE                              out dx,al 
+ 00C1  FE C9                           dec cl 
+ 00C3  75 EE                           jnz i2crd_loop 
+ 00C5  9D                              popf 
+ 00C6  72 03                           jc  rd_finshift   ;skip acknowlege byte if desired 
+ 00C8  E8 0051 R                       call sda_lo       ;send acknowlege byte 
+ 00CB                           rd_finshift: 
                                        SCL_HI            ;9th clock in both cases (ack vs no ack) 
- 00D0  0C 08                  1        or  al,scl_mask
- 00D2  EE                     1        out dx,al
+ 00CB  0C 08                  1        or  al,scl_mask
+ 00CD  EE                     1        out dx,al
                                        SCL_LO 
- 00D3  24 F7                  1        and al,not scl_mask
- 00D5  EE                     1        out dx,al
- 00D6  F8                              clc 
- 00D7  5A                              pop dx 
- 00D8  59                              pop cx 
- 00D9  C3                              ret 
+ 00CE  24 F7                  1        and al,not scl_mask
+ 00D0  EE                     1        out dx,al
+ 00D1  F8                              clc 
+ 00D2  5A                              pop dx 
+ 00D3  59                              pop cx 
+ 00D4  C3                              ret 
                                 i2crd endp 
                                  
- 00DA                           _TEXT ends 
+ 00D5                           _TEXT ends 
                                  
                                 end 
 
@@ -274,16 +272,16 @@ Segments and Groups:
                 N a m e         	Size	Align	Combine Class
 
 _DATA  . . . . . . . . . . . . .  	00F0	AT	0000	
-_TEXT  . . . . . . . . . . . . .  	00DA	WORD	PUBLIC	'CODE'
+_TEXT  . . . . . . . . . . . . .  	00D5	WORD	PUBLIC	'CODE'
 
 Symbols:            
 
                 N a m e         	Type	Value	Attr         
 
-I2CRD  . . . . . . . . . . . . .  	N PROC	00AA	_TEXT	Global	Length = 0030
-I2CRD_LOOP . . . . . . . . . . .  	L NEAR	00B8	_TEXT
-I2CWR  . . . . . . . . . . . . .  	N PROC	005D	_TEXT	Global	Length = 004D
-I2CWR_LOOP . . . . . . . . . . .  	L NEAR	0083	_TEXT
+I2CRD  . . . . . . . . . . . . .  	N PROC	00A5	_TEXT	Global	Length = 0030
+I2CRD_LOOP . . . . . . . . . . .  	L NEAR	00B3	_TEXT
+I2CWR  . . . . . . . . . . . . .  	N PROC	005D	_TEXT	Global	Length = 0048
+I2CWR_LOOP . . . . . . . . . . .  	L NEAR	007E	_TEXT
 I2CWR_SETUP  . . . . . . . . . .  	L NEAR	0073	_TEXT
 I2C_STOPRESET  . . . . . . . . .  	N PROC	0000	_TEXT	Global	Length = 0051
 INVERSION_MASK . . . . . . . . .  	L BYTE 	00EF	_DATA
@@ -294,7 +292,7 @@ NO_HARNESS . . . . . . . . . . .  	L NEAR	004C	_TEXT
 PORT_B . . . . . . . . . . . . .  	Number	0061	
 PORT_C . . . . . . . . . . . . .  	Number	0062	
 
-RD_FINSHIFT  . . . . . . . . . .  	L NEAR	00D0	_TEXT
+RD_FINSHIFT  . . . . . . . . . .  	L NEAR	00CB	_TEXT
 
 SCLOOP . . . . . . . . . . . . .  	L NEAR	0013	_TEXT
 SCL_MASK . . . . . . . . . . . .  	Number	0008	
@@ -311,8 +309,8 @@ STOPGEN  . . . . . . . . . . . .  	L NEAR	003F	_TEXT
 STRESEXIT  . . . . . . . . . . .  	L NEAR	0048	_TEXT
 
 
-    234 Source  Lines
-    263 Total   Lines
+    232 Source  Lines
+    261 Total   Lines
      53 Symbols
 
       0 Warning Errors

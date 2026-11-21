@@ -161,16 +161,14 @@ i2cwr proc near
        I2C_START
 i2cwr_setup:
        and al,not (sda_out_mask or scl_mask)
-       mov bl,al         ;save previous port with 0s at i2c pins
+       or  al,inversion_mask
+       mov bl,al         ;save prev. port with 0 at scl and inv. mask @sda
        mov cx,8          ;bits to output
-       test inversion_mask,sda_out_mask     ;return 1 if inverted
-       jz i2cwr_loop
-       not ah
 i2cwr_loop:
        rol ah,1          ;next bit to CF
        sbb al,al         ;al=0ffh if CF=next bit=1
        and al,sda_out_mask   ;select proper bit
-       or  al,bl         ;put proper DATA bit
+       xor al,bl         ;put proper DATA bit and invert if necessary
        out dx,al         ;keep SCL low, out DATA
        SCL_HI
        SCL_LO
