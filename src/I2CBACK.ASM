@@ -204,17 +204,19 @@ i2crd proc near
        mov dx,port_b
        in  al,dx
 ;       and ax,00ffh and not scl_mask
-       mov cx,8          ;number of bits to read
+       mov cl,8          ;number of bits to read
        call sda_hi
+       mov ch,al         ;keep port_b with scl low, sda hi
 i2crd_loop:
        SCL_HI
        in  al,port_c     ;read next bit
        and al,sda_in_mask
        neg al            ;set CF=read bit
        rcl ah,1          ;put next bit from CF to AH
-       in  al,dx         ;restore port values
-       SCL_LO
-       loop i2crd_loop
+       mov al,ch         ;restore port values: scl low, sda hi
+       out dx,al
+       dec cl
+       jnz i2crd_loop
        popf
        jc  rd_finshift   ;skip acknowlege byte if desired
        call sda_lo       ;send acknowlege byte

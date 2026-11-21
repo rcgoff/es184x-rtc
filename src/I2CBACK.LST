@@ -225,38 +225,38 @@
  00AD  BA 0061                         mov dx,port_b 
  00B0  EC                              in  al,dx 
                                 ;       and ax,00ffh and not scl_mask 
- 00B1  B9 0008                         mov cx,8          ;number of bits to read 
- 00B4  E8 0055 R                       call sda_hi 
- 00B7                           i2crd_loop: 
+ 00B1  B1 08                           mov cl,8          ;number of bits to read 
+ 00B3  E8 0055 R                       call sda_hi 
+ 00B6  8A E8                           mov ch,al         ;keep port_b with scl low, sda hi 
+ 00B8                           i2crd_loop: 
                                        SCL_HI 
- 00B7  0C 08                  1        or  al,scl_mask
- 00B9  EE                     1        out dx,al
- 00BA  E4 62                           in  al,port_c     ;read next bit 
- 00BC  24 10                           and al,sda_in_mask 
- 00BE  F6 D8                           neg al            ;set CF=read bit 
- 00C0  D0 D4                           rcl ah,1          ;put next bit from CF to AH 
- 00C2  EC                              in  al,dx         ;restore port values 
-                                       SCL_LO 
- 00C3  24 F7                  1        and al,not scl_mask
- 00C5  EE                     1        out dx,al
- 00C6  E2 EF                           loop i2crd_loop 
- 00C8  9D                              popf 
- 00C9  72 03                           jc  rd_finshift   ;skip acknowlege byte if desired 
- 00CB  E8 0051 R                       call sda_lo       ;send acknowlege byte 
- 00CE                           rd_finshift: 
+ 00B8  0C 08                  1        or  al,scl_mask
+ 00BA  EE                     1        out dx,al
+ 00BB  E4 62                           in  al,port_c     ;read next bit 
+ 00BD  24 10                           and al,sda_in_mask 
+ 00BF  F6 D8                           neg al            ;set CF=read bit 
+ 00C1  D0 D4                           rcl ah,1          ;put next bit from CF to AH 
+ 00C3  8A C5                           mov al,ch         ;restore port values: scl low, sda hi 
+ 00C5  EE                              out dx,al 
+ 00C6  FE C9                           dec cl 
+ 00C8  75 EE                           jnz i2crd_loop 
+ 00CA  9D                              popf 
+ 00CB  72 03                           jc  rd_finshift   ;skip acknowlege byte if desired 
+ 00CD  E8 0051 R                       call sda_lo       ;send acknowlege byte 
+ 00D0                           rd_finshift: 
                                        SCL_HI            ;9th clock in both cases (ack vs no ack) 
- 00CE  0C 08                  1        or  al,scl_mask
- 00D0  EE                     1        out dx,al
+ 00D0  0C 08                  1        or  al,scl_mask
+ 00D2  EE                     1        out dx,al
                                        SCL_LO 
- 00D1  24 F7                  1        and al,not scl_mask
- 00D3  EE                     1        out dx,al
- 00D4  F8                              clc 
- 00D5  5A                              pop dx 
- 00D6  59                              pop cx 
- 00D7  C3                              ret 
+ 00D3  24 F7                  1        and al,not scl_mask
+ 00D5  EE                     1        out dx,al
+ 00D6  F8                              clc 
+ 00D7  5A                              pop dx 
+ 00D8  59                              pop cx 
+ 00D9  C3                              ret 
                                 i2crd endp 
                                  
- 00D8                           _TEXT ends 
+ 00DA                           _TEXT ends 
                                  
                                 end 
 
@@ -274,14 +274,14 @@ Segments and Groups:
                 N a m e         	Size	Align	Combine Class
 
 _DATA  . . . . . . . . . . . . .  	00F0	AT	0000	
-_TEXT  . . . . . . . . . . . . .  	00D8	WORD	PUBLIC	'CODE'
+_TEXT  . . . . . . . . . . . . .  	00DA	WORD	PUBLIC	'CODE'
 
 Symbols:            
 
                 N a m e         	Type	Value	Attr         
 
-I2CRD  . . . . . . . . . . . . .  	N PROC	00AA	_TEXT	Global	Length = 002E
-I2CRD_LOOP . . . . . . . . . . .  	L NEAR	00B7	_TEXT
+I2CRD  . . . . . . . . . . . . .  	N PROC	00AA	_TEXT	Global	Length = 0030
+I2CRD_LOOP . . . . . . . . . . .  	L NEAR	00B8	_TEXT
 I2CWR  . . . . . . . . . . . . .  	N PROC	005D	_TEXT	Global	Length = 004D
 I2CWR_LOOP . . . . . . . . . . .  	L NEAR	0083	_TEXT
 I2CWR_SETUP  . . . . . . . . . .  	L NEAR	0073	_TEXT
@@ -294,7 +294,7 @@ NO_HARNESS . . . . . . . . . . .  	L NEAR	004C	_TEXT
 PORT_B . . . . . . . . . . . . .  	Number	0061	
 PORT_C . . . . . . . . . . . . .  	Number	0062	
 
-RD_FINSHIFT  . . . . . . . . . .  	L NEAR	00CE	_TEXT
+RD_FINSHIFT  . . . . . . . . . .  	L NEAR	00D0	_TEXT
 
 SCLOOP . . . . . . . . . . . . .  	L NEAR	0013	_TEXT
 SCL_MASK . . . . . . . . . . . .  	Number	0008	
@@ -311,7 +311,7 @@ STOPGEN  . . . . . . . . . . . .  	L NEAR	003F	_TEXT
 STRESEXIT  . . . . . . . . . . .  	L NEAR	0048	_TEXT
 
 
-    232 Source  Lines
+    234 Source  Lines
     263 Total   Lines
      53 Symbols
 
