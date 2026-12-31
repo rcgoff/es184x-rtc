@@ -105,18 +105,12 @@ read:
        call i2cwr
        jc i2crderr2
        cld               ;autoincrement
-       dec cx
-       jz last_read
 arrayrd_loop:
+       cmp cx,2          ;if cx=1 then CY=1 (last read, generate STOP)
        call i2crd
        mov al,ah
        stosb
-       loop arrayrd_loop
-last_read:
-       stc
-       call i2crd
-       mov al,ah
-       stosb
+       loop arrayrd_loop ;at last pass cx=1, dec to 0 and leave loop
        clc               ;CF=0 is "no errors" flag
 i2crderr2:               ;jump on NACK error always occurs by jc, so CF=1
        pushf
